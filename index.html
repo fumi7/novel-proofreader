@@ -160,6 +160,11 @@ dialog::backdrop{background:#0007}.dialog-head{display:flex;align-items:center;g
 .entry{display:flex;width:100%;text-align:left;gap:10px;align-items:center;border:0;border-bottom:1px solid var(--border);border-radius:0;background:transparent;padding:13px 4px}
 .entry .name{flex:1;min-width:0;overflow-wrap:anywhere}.entry small{color:var(--muted)}
 #dbStatus{color:var(--muted);font-size:12px;white-space:nowrap}
+#inputMenuBar{display:flex;gap:8px;align-items:center;margin-bottom:4px}
+#inputMenuBar .muted{font-size:12.5px}
+body.menu-hidden #inputMenu{display:none}
+body.dock-hidden #colorDock{display:none}
+#btnShowDock{display:none}
 @media(max-width:980px){
   main,body.wide main{display:flex;flex-direction:column;height:auto;padding:10px}
   #right{order:1}#left{order:2}.pane{overflow:visible}
@@ -169,6 +174,18 @@ dialog::backdrop{background:#0007}.dialog-head{display:flex;align-items:center;g
   .pb.pc .dot{width:40px;height:40px}.tbtn{width:46px;height:42px}
   .prow{grid-template-columns:34px minmax(52px,1fr) minmax(70px,1.2fr) 50px 50px 58px 26px}
   #btext{font-size:20px}
+  main{padding-bottom:178px}
+  body.dock-hidden main{padding-bottom:76px}
+  #inlist{height:72dvh;padding-bottom:150px}
+  body.dock-hidden #inlist{padding-bottom:56px}
+  #colorDock{position:fixed;left:0;right:0;bottom:0;z-index:45;background:var(--card);border-top:1px solid var(--border);box-shadow:0 -10px 34px #0005;padding:7px 10px calc(7px + env(safe-area-inset-bottom))}
+  #colorDock .dock-label{display:none}
+  #palbar{flex-wrap:nowrap;overflow-x:auto;padding:2px 1px 6px;margin:0;scrollbar-width:none}
+  #palbar .pb{flex:0 0 auto}
+  #colorDock>.row{flex-wrap:nowrap;overflow-x:auto;padding:2px 1px;scrollbar-width:none}
+  #colorDock>.row>*{flex:0 0 auto}
+  #btnShowDock{position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:46;width:54px;height:54px;border-radius:50%;border:1px solid var(--border);background:linear-gradient(135deg,#4a78b5 0 33%,#7fb069 33% 66%,#f0c040 66%);box-shadow:0 8px 24px #0006}
+  body.dock-hidden #btnShowDock{display:block}
 }
 </style>
 </head>
@@ -250,7 +267,13 @@ dialog::backdrop{background:#0007}.dialog-head{display:flex;align-items:center;g
 
     <!-- 入力 -->
     <div class="tabpane on" id="tab-in">
-      <div class="muted" style="font-size:12.5px;margin-bottom:2px">読んで自分に残った感じを置く</div>
+      <div id="inputMenuBar">
+        <button class="sm" id="btnInputMenu" type="button">メニュー</button>
+        <button class="sm" id="btnDockToggle" type="button">色パレット</button>
+        <span class="muted">読んで自分に残った感じを置く</span>
+      </div>
+      <div id="colorDock">
+      <div class="muted dock-label" style="font-size:12.5px;margin-bottom:2px">読んで自分に残った感じを置く</div>
       <div id="palbar"></div>
       <div class="row" style="margin:2px 0;gap:6px">
         <button class="tbtn" data-tex="clear" aria-label="澄む"><span class="texshape clear"></span></button><button class="tbtn" data-tex="murky" aria-label="にじむ"><span class="texshape murky"></span></button><button class="tbtn" data-tex="rough" aria-label="ざらつく"><span class="texshape rough"></span></button>
@@ -259,15 +282,19 @@ dialog::backdrop{background:#0007}.dialog-head{display:flex;align-items:center;g
         <button class="sm" id="bEdit">段落を編集</button>
         <button class="sm" id="mPrev">◀印</button><button class="sm" id="mNext">印▶</button>
         <button class="sm" id="bReadTo">ここまで読んだ</button><button class="sm" id="bReadClr">解除</button>
-        <details class="vset"><summary>表示設定</summary><span class="vsetbox"><button class="sm" id="vFsM">A−</button><button class="sm" id="vFsP">A＋</button><button class="sm" id="vLh">行間</button><button class="sm" id="vW">幅</button><button class="sm" id="vWide">ワイド</button><button class="sm" id="vFocus">読書表示</button><button class="sm" id="vSynHl">構文色</button></span></details>
+        <details class="vset"><summary>表示設定</summary><span class="vsetbox"><button class="sm" id="vFsM">A−</button><button class="sm" id="vFsP">A＋</button><button class="sm" id="vLh">行間</button><button class="sm" id="vW">幅</button><button class="sm" id="vWide">ワイド</button><button class="sm" id="vFocus">読書表示</button><button class="sm" id="vSynHl">構文色</button><button class="sm" id="vClose">閉じる</button></span></details>
         <span id="offLab" class="muted" style="font-size:12px"></span>
       </div>
+      </div>
+      <div id="inputMenu">
       <div class="row" style="margin:4px 0">
         <input id="searchText" type="search" placeholder="本文を検索" style="flex:1;min-width:140px;padding:7px 10px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--ink)">
         <button class="sm" id="btnFindNext">次へ</button>
       </div>
       <div id="inInfo"></div>
+      </div>
       <div id="inlist"></div>
+      <button id="btnShowDock" type="button" aria-label="色パレットを表示"></button>
       <details class="hint"><summary>操作のヒント</summary><div class="kbd" style="margin-top:4px">段落をタップで選択 → 色をタップで印（キャラクターの気持ちではなく、読んで自分に残った感じ）。質感は、澄む＝感じがはっきりしている／にじむ＝感じが定まらない（弱い、ではない）／ざらつく＝引っかかりがある。同じ段落で続けて別の色をタップすると2色ミックス（先の色が主）。3回目のタップは、その段落をやり直します。色の質と展開の上下が合わないとき（例：紫＝エロさ＝展開は上）は、向きの▲上／▼下で上書きできます（キー: U / D / A）。印のない段落は、前の印が続く扱いです。本文は、段落をダブルクリック（または「段落を編集」／E キー）で直接修正できます（改行すると段落が分かれる・全部消すと段落を削除・Ctrl+Z で元に戻す）。キー: ↑↓ 段落移動 / 1〜9,0 でパレット / [ ] で前後の印 / Delete 印を消す / R ここまで読んだ。</div></details>
     </div>
 
@@ -1355,6 +1382,28 @@ function onListScroll(){
   },300);
 }
 function initInput(){
+  const mobile=matchMedia('(max-width:980px)').matches;
+  const menuPref=localStorage.getItem('nas:menuHidden');
+  document.body.classList.toggle('menu-hidden',menuPref==null?mobile:menuPref==='1');
+  document.body.classList.toggle('dock-hidden',localStorage.getItem('nas:dockHidden')==='1');
+  const syncMenuButtons=()=>{
+    $('#btnInputMenu').textContent=document.body.classList.contains('menu-hidden')?'メニューを出す':'メニューを隠す';
+    $('#btnDockToggle').textContent=document.body.classList.contains('dock-hidden')?'色パレットを出す':'色パレットを隠す';
+  };
+  $('#btnInputMenu').onclick=()=>{
+    document.body.classList.toggle('menu-hidden');
+    localStorage.setItem('nas:menuHidden',document.body.classList.contains('menu-hidden')?'1':'0');
+    syncMenuButtons();
+  };
+  const toggleDock=()=>{
+    document.body.classList.toggle('dock-hidden');
+    localStorage.setItem('nas:dockHidden',document.body.classList.contains('dock-hidden')?'1':'0');
+    syncMenuButtons();
+  };
+  $('#btnDockToggle').onclick=toggleDock;
+  $('#btnShowDock').onclick=toggleDock;
+  $('#vClose').onclick=()=>{const d=$('.vset');if(d)d.removeAttribute('open');};
+  syncMenuButtons();
   $('#palbar').addEventListener('click',e=>{const b=e.target.closest('.pb');if(b)applyColor(b.dataset.id);});
   $('#inlist').addEventListener('click',e=>{
     const r=e.target.closest('.pr'),h=e.target.closest('.bh');

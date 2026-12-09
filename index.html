@@ -168,6 +168,7 @@ dialog::backdrop{background:#0007}.dialog-head{display:flex;align-items:center;g
   header button{padding:7px 9px}#fname{flex-basis:100%;order:20}
   .pb.pc .dot{width:40px;height:40px}.tbtn{width:46px;height:42px}
   .prow{grid-template-columns:34px minmax(52px,1fr) minmax(70px,1.2fr) 50px 50px 58px 26px}
+  #btext{font-size:20px}
 }
 </style>
 </head>
@@ -525,7 +526,7 @@ const TEXDEF={clear:{width:4,heat:0},murky:{width:14,heat:0},rough:{width:6,heat
 
 const S={name:'',raw:'',lines:[],cum:[0],bounds:new Set([0]),blocks:[],vals:{},sel:0,mode:'auto',target:12,
   ref:'auto',showAuto:true,showHeat:false,shapeOnly:false,hits:false,hover:-1,auto:[],issues:[],rankTop:null,tab:'in',
-  marks:{},readTo:null,cur:null,offset:0,second:false,press:0,top:null,dev:false,view:{fs:17,lh:2,tw:'38em',wide:true},pal:[],cal:{map:{}},
+  marks:{},readTo:null,cur:null,offset:0,second:false,press:0,top:null,dev:false,view:{fs:(matchMedia('(max-width:980px)').matches?24:17),lh:2,tw:'38em',wide:true},pal:[],cal:{map:{}},
   dbPath:'',dbRev:'',dbFolder:'',sidecarPath:'',sidecarRev:'',sidecarReady:false,sidecarDirty:false,
   sidecarSaving:false,sidecarBlocked:false,sidecarTimer:null,sidecarVersion:0,sidecarCore:'',searchFrom:0};
 let DICT=new Map(),ROWS=[];
@@ -547,7 +548,7 @@ function loadGlobals(){
     S.dev=localStorage.getItem('nas:dev')==='1';
     const v=JSON.parse(localStorage.getItem('nas:view')||'null');
     if(v)Object.assign(S.view,v);
-    else{const f=Number(localStorage.getItem('proof:font'));if(f)S.view.fs=f;} // 旧スマホ版から文字サイズを引き継ぐ
+    else{const f=Number(localStorage.getItem('proof:font'));if(f&&(f>18||!matchMedia('(max-width:980px)').matches))S.view.fs=f;} // 旧スマホ版の初期値18では、スマホ用初期値24を上書きしない
   }catch(e){}
 }
 function savePal(){try{localStorage.setItem('nas:pal',JSON.stringify(S.pal));}catch(e){}}
@@ -1192,7 +1193,7 @@ async function saveText(){
       const meta=await dbUpload(S.dbPath,S.dbRev,text,'text/plain;charset=utf-8');
       S.dbRev=meta.rev||S.dbRev;S.dbPath=meta.path_display||S.dbPath;S.name=meta.name||S.name;
       S.sidecarPath=S.dbPath+'.marks.json';
-      S.raw=S.rows.join(S.eol);S.base=hashStr(S.raw);S.dirty=false;S.enc='utf-8';clearWork();updateDirty();
+      S.raw=S.rows.join(S.eol);S.base=hashStr(S.raw);S.dirty=false;S.enc='utf-8';clearWork();updateDirty();rememberLastDropbox();
       S.sidecarVersion++;scheduleSidecarSave();refreshDbUi();
       toast('Dropboxの原稿に保存しました');return;
     }catch(e){
@@ -1901,15 +1902,31 @@ async function listDropboxFolder(path){
     }).join('')||'<p class="muted">ファイルがありません。</p>';
   }catch(e){$('#entries').innerHTML='';$('#filesNote').textContent=e.message;}
 }
-async function openDropboxFile(path,name){
-  if(!(await confirmSwitch()))return;
+function rememberLastDropbox(){
+  if(!S.dbPath)return;
+  try{localStorage.setItem('proof:lastDropbox',JSON.stringify({path:S.dbPath,name:S.name,rev:S.dbRev,folder:S.dbFolder||''}));}catch(e){}
+}
+async function openDropboxFile(path,name,opt={}){
+  if(!opt.auto&&!(await confirmSwitch()))return;
   try{
     const got=await dbDownload(path);
     const meta=got.meta,text=decode(got.buffer);
     $('#filesDialog').close();
     loadText(meta.name||name,text,{dropboxPath:meta.path_display||path,dropboxRev:meta.rev||''});
+    rememberLastDropbox();
     await loadSidecar();
-  }catch(e){toast(e.message);}
+  }catch(e){
+    if(opt.auto&&/not_found/i.test(e.message))localStorage.removeItem('proof:lastDropbox');
+    toast(e.message);
+  }
+}
+async function restoreLastDropbox(){
+  if(S.lines.length||!DB.refreshToken)return;
+  let last=null;
+  try{last=JSON.parse(localStorage.getItem('proof:lastDropbox')||'null');}catch(e){}
+  if(!last||!last.path)return;
+  S.dbFolder=last.folder||last.path.replace(/\/[^/]*$/,'');
+  await openDropboxFile(last.path,last.name||'',{auto:true});
 }
 async function showDropboxFiles(){
   if(!DB.refreshToken){refreshDbUi();$('#dropboxDialog').showModal();toast('先にDropboxへ接続してください');return;}
@@ -1922,7 +1939,7 @@ function initDropbox(){
   $('#btnDropboxSettings').onclick=()=>{refreshDbUi();$('#dropboxDialog').showModal();};
   $('#btnConnect').onclick=()=>dbConnect().catch(e=>toast(e.message));
   $('#btnDisconnect').onclick=()=>{
-    DB.refreshToken='';DB.accessToken='';localStorage.removeItem('proof:refreshToken');
+    DB.refreshToken='';DB.accessToken='';localStorage.removeItem('proof:refreshToken');localStorage.removeItem('proof:lastDropbox');
     refreshDbUi();toast('Dropbox接続を解除しました');
   };
   $('#btnParent').onclick=()=>listDropboxFolder(S.dbFolder.replace(/\/[^/]*$/,''));
@@ -1931,6 +1948,13 @@ function initDropbox(){
     if(b.dataset.tag==='folder')listDropboxFolder(b.dataset.path);
     else openDropboxFile(b.dataset.path,b.dataset.name);
   };
+  const persistLocal=()=>{
+    if(!S.lines.length)return;
+    try{localStorage.setItem(docKey(),JSON.stringify(stateObj()));}catch(e){}
+    if(S.dirty)saveWork();
+  };
+  addEventListener('pagehide',persistLocal);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')persistLocal();});
   refreshDbUi();
 }
 
@@ -2073,7 +2097,7 @@ function init(){
   syncOpts();refreshAll();
 }
 init();
-handleAuthReturn();
+handleAuthReturn().then(restoreLastDropbox);
 </script>
 </body>
 </html>

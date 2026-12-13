@@ -28,6 +28,15 @@
     再読み込みされても最後に開いたDropbox原稿を自動で開き直す（端末ファイルは不可）、
     スマホの色パレットは読みながら押せるよう画面下部へ固定し、メニューとパレットは
     隠せる（隠したときは右下の色丸ボタンで戻す）。
+  - 2026-12-13の変更: 段落編集・区間本文プレビューとも Enter=改行（編集継続）／
+    Ctrl+Enter=確定／Esc=キャンセル、確定後はダブルクリックで再編集。空行は
+    S.rows の空行をそのまま数えて表示し（固定マージンへ置き換えない）、区切り線の行も
+    空行に化けさせない。区間本文は通常はプレビュー表示で、確定時は元原稿（S.rows）へ
+    反映し、印・区間・メモ・読了位置は前後一致＋行対応付けで可能な限り維持する。
+    未確定の編集がある間は、別の段落・区間への移動や保存・原稿切替を止めて、
+    未確定内容が誤って反映・消失しないようにした。Firefoxでは戻る操作の1回目で
+    終了確認を出す（履歴に確認用の1件だけを置き、キャンセル時はそれを置き直す）。
+    自動保存（saveSoon／saveWork／sidecar）の有無・動作・設定は変更していない。
 -->
 <html lang="ja">
 <head>
@@ -76,7 +85,9 @@ main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(380px,1fr);gap:1
 .tabs button.on{border-bottom-color:var(--acc);color:var(--acc);font-weight:700}
 .tabpane{display:none}.tabpane.on{display:block}
 #btext{max-height:300px;overflow:auto;border:1px solid var(--border);border-radius:8px;padding:10px 12px;background:var(--soft);line-height:1.95;font-family:"Yu Mincho","Hiragino Mincho ProN",serif;font-size:14.5px}
-#btext p{margin:0 0 .3em}
+/* 区間本文プレビュー: 段落間隔の固定マージンは足さず、空行1行=1行分の高さでそのまま出す */
+.brow{margin:0;min-height:1.95em;white-space:pre-wrap;overflow-wrap:anywhere}
+.bblank{height:1.95em}
 #bBodyEdit{min-height:260px;line-height:1.85;white-space:pre;overflow:auto;font-family:'Yu Mincho','Hiragino Mincho ProN',serif;font-size:1em;}
 .hp{background:var(--pos);border-radius:3px}.hn{background:var(--neg);border-radius:3px}
 textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--border);border-radius:8px;padding:8px;resize:vertical}
@@ -134,6 +145,7 @@ pre.out{white-space:pre-wrap;margin:6px 0 0;font:inherit;background:var(--soft);
 body.dev .sw{width:42px;height:22px;border-radius:11px}
 .pt{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .blank-row{height:calc(var(--fs, 17px) * var(--lh, 2));}
+.sep-row{padding:3px 12px 3px 36px;line-height:var(--lh,2);font-family:"Yu Mincho","Hiragino Mincho ProN",serif;font-size:var(--fs,17px);margin:0 auto;max-width:calc(var(--tw,38em) + 80px);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted)}
 .ed{width:100%;font:inherit;font-size:var(--rfs);line-height:1.8;color:var(--ink);background:var(--card);border:2px solid var(--acc);border-radius:8px;padding:8px;resize:vertical}
 .edbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0 2px;font-family:sans-serif}
 /* パレット編集 */
@@ -319,7 +331,7 @@ body.dock-hidden #colorDock{display:none}
       </div>
       <div id="inlist"></div>
       <button id="btnShowDock" type="button" aria-label="色パレットを表示"></button>
-      <details class="hint"><summary>操作のヒント</summary><div class="kbd" style="margin-top:4px">段落をタップで選択 → 色をタップで印（キャラクターの気持ちではなく、読んで自分に残った感じ）。質感は、澄む＝感じがはっきりしている／にじむ＝感じが定まらない（弱い、ではない）／ざらつく＝引っかかりがある。同じ段落で続けて別の色をタップすると2色ミックス（先の色が主）。3回目のタップは、その段落をやり直します。色の質と展開の上下が合わないとき（例：紫＝エロさ＝展開は上）は、向きの▲上／▼下で上書きできます（キー: U / D / A）。印のない段落は、前の印が続く扱いです。本文は、段落をダブルクリック（または「段落を編集」／E キー）で直接修正できます（改行すると段落が分かれる・全部消すと段落を削除・Ctrl+Z で元に戻す）。キー: ↑↓ 段落移動 / 1〜9,0 でパレット / [ ] で前後の印 / Delete 印を消す / R ここまで読んだ。</div></details>
+      <details class="hint"><summary>操作のヒント</summary><div class="kbd" style="margin-top:4px">段落をタップで選択 → 色をタップで印（キャラクターの気持ちではなく、読んで自分に残った感じ）。質感は、澄む＝感じがはっきりしている／にじむ＝感じが定まらない（弱い、ではない）／ざらつく＝引っかかりがある。同じ段落で続けて別の色をタップすると2色ミックス（先の色が主）。3回目のタップは、その段落をやり直します。色の質と展開の上下が合わないとき（例：紫＝エロさ＝展開は上）は、向きの▲上／▼下で上書きできます（キー: U / D / A）。印のない段落は、前の印が続く扱いです。本文は、段落をダブルクリック（または「段落を編集」／E キー）で直接修正できます（Enterで改行して編集を続け、Ctrl+Enterで反映、Escでキャンセル。空行の数はそのまま保持されます。全部消して反映すると段落を削除・Ctrl+Z で元に戻す）。キー: ↑↓ 段落移動 / 1〜9,0 でパレット / [ ] で前後の印 / Delete 印を消す / R ここまで読んだ。</div></details>
     </div>
 
     <!-- 区間 -->
@@ -579,7 +591,7 @@ const S={name:'',raw:'',lines:[],cum:[0],bounds:new Set([0]),blocks:[],vals:{},s
   ref:'auto',showAuto:true,showHeat:false,shapeOnly:false,hits:false,hover:-1,auto:[],issues:[],rankTop:null,tab:'in',
   marks:{},readTo:null,cur:null,offset:0,second:false,press:0,top:null,dev:false,view:{fs:(matchMedia('(max-width:980px)').matches?24:17),lh:2,tw:'38em',wide:true},pal:[],cal:{map:{}},
   dbPath:'',dbRev:'',dbFolder:'',sidecarPath:'',sidecarRev:'',sidecarReady:false,sidecarDirty:false,
-  sidecarSaving:false,sidecarBlocked:false,sidecarTimer:null,sidecarVersion:0,sidecarCore:'',searchFrom:0};
+  sidecarSaving:false,sidecarBlocked:false,sidecarTimer:null,sidecarVersion:0,sidecarCore:'',searchFrom:0,blockEditing:null};
 let DICT=new Map(),ROWS=[];
 
 /* ====== 色ユーティリティ ====== */
@@ -1144,7 +1156,7 @@ function loadSyn(){
   if(!S.syn.hl.size)S.syn.hl=new Set(S.syn.feats.filter(f=>f.id!=='c7').map(f=>f.id));
 }
 function saveSynHl(){try{localStorage.setItem('nas:synhl',JSON.stringify({on:S.syn.hlOn,ids:[...S.syn.hl]}));}catch(e){}}
-function rerenderListKeepScroll(){const L=$('#inlist'),st=L.scrollTop;renderInput();L.scrollTop=st;}
+function rerenderListKeepScroll(){if(S.editing!=null)return;const L=$('#inlist'),st=L.scrollTop;renderInput();L.scrollTop=st;}
 function initSyn(){
   loadSyn();renderSynSelect();
   $('#synLoad').onclick=()=>$('#fileMsy').click();
@@ -1185,18 +1197,37 @@ function rebuildFromRows(cur){
   updateInfo();updateDirty();saveSoon();saveWork();
 }
 function undoEdit(){
+  if(guardUncommitted())return;
   if(!S.undo.length){toast('元に戻せる操作がありません');return;}
   const s=S.undo.pop();
   S.rows=s.rows.slice();S.marks=JSON.parse(s.marks);S.bounds=new Set(s.bounds);S.readTo=s.readTo;S.vals=JSON.parse(s.vals);
   rebuildFromRows(s.cur);toast('元に戻しました');
+}
+function hasUncommittedEdit(){return S.editing!=null||!!S.blockEditing;}
+function guardUncommitted(){
+  if(!hasUncommittedEdit())return false;
+  toast(S.blockEditing?'区間本文を編集中です。先に「反映（Ctrl+Enter）」か「キャンセル（Esc）」を押してください':'段落を編集中です。先に「反映（Ctrl+Enter）」か「キャンセル（Esc）」を押してください');
+  return true;
+}
+/* 編集用textarea共通: Enterは素の改行（編集継続）、Ctrl/Cmd+Enterで確定、Escでキャンセル。
+   日本語入力の変換中（isComposing）は変換確定・取消を優先し、編集操作にしない。 */
+function bindEditorKeys(ta,onCommit,onCancel){
+  ta.addEventListener('keydown',e=>{
+    if(e.isComposing||e.keyCode===229)return;
+    if(e.key==='Escape'){e.preventDefault();onCancel();}
+    else if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();onCommit();}
+    e.stopPropagation();
+  });
 }
 function applyEdit(i,text){
   const l=S.lines[i];if(!l)return;
   const parts=text.replace(/\r\n?/g,'\n').split('\n');
   if(parts.length===1&&parts[0]===l.t){S.editing=null;renderEditRow(i);return;}
   pushUndo();
-  const oldCount=S.lines.length,allBlank=parts.every(p=>!p.trim());
-  S.rows.splice(l.ri,1,...(allBlank?[]:parts));
+  const oldCount=S.lines.length;
+  /* 空文字で確定した場合だけ段落削除。空白・空行だけの入力は、その行をそのまま残す
+     （行頭・行末スペースや空行の数を意図せず消さないため）。 */
+  S.rows.splice(l.ri,1,...(text===''?[]:parts));
   const delta=parseRows(S.rows).length-oldCount,deleted=delta<0;
   const mk=j=>j<i?j:(j===i?(deleted?null:i):j+delta);
   const bk=j=>j<=i?j:j+delta;
@@ -1213,19 +1244,21 @@ function renderEditRow(i){
 }
 function openEditor(i){
   if(!S.lines.length)return;i=clamp(i==null?(S.cur==null?0:S.cur):i,0,S.lines.length-1);
-  if(S.editing!=null&&S.editing!==i){toast('編集中の段落があります。先に「反映」か「キャンセル」を押してください');return;}
+  if(S.blockEditing){guardUncommitted();return;}
+  if(S.editing!=null&&S.editing!==i){guardUncommitted();return;}
+  if(S.editing===i){const t=ROWS[i]&&ROWS[i].querySelector('textarea.ed');if(t)t.focus();return;}
   const r=ROWS[i],l=S.lines[i];if(!r||!l)return;
   if(S.cur!==i)selectLine(i);
   S.editing=i;
   const pt=r.querySelector('.pt');
-  pt.innerHTML=`<textarea class="ed" rows="${Math.max(3,Math.ceil(l.t.length/26)+1)}">${esc(l.t)}</textarea>
-   <div class="edbar"><button class="pri sm" data-ed="ok">反映（Ctrl+Enter）</button><button class="sm" data-ed="cancel">キャンセル（Esc）</button><button class="sm" data-ed="del">この段落を削除</button><span class="kbd">改行すると段落が分かれます／全部消すと削除</span></div>`;
-  const ta=pt.querySelector('textarea');ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);
-  ta.addEventListener('keydown',e=>{
-    if(e.key==='Escape'){e.preventDefault();closeEditor();}
-    else if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();commitEditor();}
-    e.stopPropagation();
-  });
+  pt.innerHTML=`<textarea class="ed" rows="${Math.max(3,Math.ceil(l.t.length/26)+1)}" spellcheck="false" aria-label="段落編集"></textarea>
+   <div class="edbar"><button class="pri sm" data-ed="ok">反映（Ctrl+Enter）</button><button class="sm" data-ed="cancel">キャンセル（Esc）</button><button class="sm" data-ed="del">この段落を削除</button><span class="kbd">Enterで改行（編集を続ける）／空行の数はそのまま保持／全部消して反映すると削除</span></div>`;
+  const ta=pt.querySelector('textarea');
+  ta.value=l.t; /* innerHTML経由だと先頭改行などが落ちるため、値は直接入れる */
+  const grow=()=>{ta.rows=Math.max(3,ta.value.split('\n').length+1,Math.ceil(l.t.length/26)+1);};
+  ta.addEventListener('input',grow);
+  ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);
+  bindEditorKeys(ta,commitEditor,closeEditor);
 }
 function closeEditor(){const i=S.editing;S.editing=null;if(i!=null)renderEditRow(i);}
 function commitEditor(){
@@ -1233,6 +1266,7 @@ function commitEditor(){
   applyEdit(i,ta.value);
 }
 async function saveText(){
+  if(guardUncommitted())return;
   if(!S.rows||!S.rows.length){toast('先に原稿を開いてください');return;}
   const text=(S.bom?'\uFEFF':'')+S.rows.join(S.eol);
   if(S.enc!=='utf-8'&&!S.encOk){
@@ -1277,7 +1311,7 @@ function initEdit(){
     if(b.dataset.ed==='ok')commitEditor();else if(b.dataset.ed==='cancel')closeEditor();
     else if(b.dataset.ed==='del'){if(confirm('この段落を削除します（Ctrl+Z で戻せます）。よろしいですか？')){const i=S.editing;applyEdit(i,'');}}
   },true);
-  addEventListener('beforeunload',e=>{if(S.dirty||S.sidecarDirty){e.preventDefault();e.returnValue='';}});
+  addEventListener('beforeunload',e=>{if(window.__exitConfirmed)return;if(S.dirty||S.sidecarDirty){e.preventDefault();e.returnValue='';}});
   addEventListener('keydown',e=>{
     const t=e.target.tagName;if(t==='INPUT'||t==='TEXTAREA'||t==='SELECT')return;
     if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&(e.key==='z'||e.key==='Z')){e.preventDefault();undoEdit();}
@@ -1296,16 +1330,21 @@ function renderPalBar(){
 function renderInput(){
   const box=$('#inlist');ROWS=[];S.editing=null;
   if(!S.lines.length){box.innerHTML='<div class="muted" style="padding:14px;line-height:1.9">使い方：<br>1. 上の「Dropboxから開く」または「端末から開く」で原稿を読み込む（ドラッグ＆ドロップも可）<br>2. 感情が動いた段落をタップして選ぶ<br>3. 上の色をタップして印をつける（続けて別の色で2色ミックス）<br>印をつけた段落から次の印まで、同じ感情が続く扱いになります。</div>';return;}
+  /* 空行は1行ごとに1行分の高さで出す（固定マージンへの置き換えはしない）。
+     区切り線の行は空行ではないので、行としてそのまま出す。 */
+  const gapHtml=rows=>rows.map(r=>(r.trim()&&SEP_RE.test(r.trim()))
+    ?`<div class="sep-row">${esc(r)}</div>`:'<div class="blank-row"></div>').join('');
   let h='',k=-1,prevRi=-1;
   S.lines.forEach((l,i)=>{
-    const blanks=Math.max(0,l.ri-prevRi-1);
-    if(blanks)h+=`<div class="blank-row" style="height:calc(var(--fs, 17px) * var(--lh, 2) * ${blanks})"></div>`;
+    h+=gapHtml(S.rows.slice(prevRi+1,l.ri));
     if(S.bounds.has(i)){k++;h+=`<div class="bh" data-i="${i}">区間${k+1}　${esc(S.blocks[k]?S.blocks[k].title:'')}</div>`;}
     h+=`<div class="pr${l.head?' hd':''}" data-i="${i}"><div class="gut"><span class="sw"></span></div><div class="pt">${lineHtml(l)}</div></div>`;
     prevRi=l.ri;
   });
-  const trailing=Math.max(0,S.rows.length-1-prevRi);
-  if(trailing)h+=`<div class="blank-row" style="height:calc(var(--fs, 17px) * var(--lh, 2) * ${trailing})"></div>`;
+  /* 末尾の空文字1件は最終改行そのもの（空行ではない）ので数えない */
+  const tail=S.rows.slice(prevRi+1);
+  if(tail.length&&tail[tail.length-1]==='')tail.pop();
+  h+=gapHtml(tail);
   box.innerHTML=h;
   box.querySelectorAll('.pr').forEach(r=>ROWS[+r.dataset.i]=r);
   paintAll();
@@ -1359,7 +1398,10 @@ function ensureVisible(li){
 }
 function scrollToCur(){const L=$('#inlist');if(S.cur!=null&&ROWS[S.cur])L.scrollTop=Math.max(0,ROWS[S.cur].offsetTop-L.clientHeight/3);}
 function selectLine(li,opt={}){
-  if(!S.lines.length)return;li=clamp(li,0,S.lines.length-1);
+  if(!S.lines.length)return false;li=clamp(li,0,S.lines.length-1);
+  /* 未確定の編集がある間は、別の段落・別の区間へ移らない（未確定内容を反映も破棄もしない） */
+  if(S.editing!=null&&li!==S.editing){guardUncommitted();return false;}
+  if(S.blockEditing&&blockIdxOfLine(li)!==S.blockEditing.sel){guardUncommitted();const bs=$('#bSel');if(bs)bs.value=S.sel;return false;}
   const old=S.cur;if(li!==old)S.press=0;S.cur=li;
   if(old!=null&&ROWS[old])ROWS[old].classList.remove('cur');
   if(ROWS[li])ROWS[li].classList.add('cur');
@@ -1367,6 +1409,7 @@ function selectLine(li,opt={}){
   if(opt.scroll&&S.tab==='in')scrollToCur();
   updateInfo();drawChart();
   if(changed){renderEditorStatic();updateBlockOptions();renderSplitCur();}
+  return true;
 }
 function applyColor(cid){
   if(S.cur==null){toast('先に段落をタップして選んでください');return;}
@@ -1472,37 +1515,118 @@ function renderBlockMarks(){
   const P=arcPts().filter(p=>p.li>=b.start&&p.li<b.end);
   $('#bMarks').textContent=!P.length?'この区間にはまだ印がありません':(S.dev?`この区間の印 ${P.length}か所：`+P.map(p=>`段落${p.li-b.start+1} ${palById(p.m.c1)?palById(p.m.c1).name:'?'}${p.m.c2&&palById(p.m.c2)?'＋'+palById(p.m.c2).name:''}(${p.v})`).join(' ／ '):`この区間の印 ${P.length}か所`);
 }
+/* 区間が占める元原稿の行範囲。次の区間の先頭行の手前まで（直前の空行・区切り線を含む）。
+   最後の区間はファイル末尾まで。 */
+function blockRowRange(b){
+  return {start:S.lines[b.start]?.ri??0,end:S.lines[b.end]?.ri??S.rows.length};
+}
 function renderBlockText(){
   const b=S.blocks[S.sel];if(!b)return;
   const box=$('#btext');
-  const start=S.lines[b.start]?.ri??0;
-  const end=S.lines[b.end]?.ri??S.rows.length;
-  const text=S.rows.slice(start,end).join('\n');
-  box.innerHTML=`<textarea id="bBodyEdit" rows="12" spellcheck="false" aria-label="区間本文">${esc(text)}</textarea>
-    <div class="row" style="margin-top:6px"><button class="pri sm" id="bBodyApply" type="button">本文を反映</button><button class="sm" id="bBodyCancel" type="button">編集を取り消す</button><span class="kbd">空行・行頭スペースを保持します。反映すると元原稿にも反映されます。</span></div>`;
+  if(S.blockEditing&&S.blockEditing.sel!==S.sel)S.blockEditing=null; /* 想定外の移動では未確定を反映せず捨てる */
+  if(S.blockEditing){renderBlockEditor();return;}
+  const {start,end}=blockRowRange(b);
+  const rows=S.rows.slice(start,end);
+  /* 最後の区間で末尾が空文字なら、それは最終改行そのもの（空行ではない） */
+  if(b.end>=S.lines.length&&rows.length&&rows[rows.length-1]==='')rows.pop();
+  box.innerHTML=rows.map(r=>r.trim()
+    ?`<div class="brow">${esc(r)}</div>`:'<div class="bblank"></div>').join('')
+    +`<div class="row" style="margin-top:6px"><button class="sm" id="bBodyEditBtn" type="button">本文を編集</button><span class="kbd">ダブルクリックでも編集できます（Enterで改行／Ctrl+Enterで反映／Escでキャンセル。空行・行頭/行末スペースはそのまま保持）</span></div>`;
+  $('#bBodyEditBtn').onclick=openBlockEditor;
+}
+function openBlockEditor(){
+  const b=S.blocks[S.sel];if(!b)return;
+  if(S.editing!=null){guardUncommitted();return;}
+  if(S.blockEditing){const t=$('#bBodyEdit');if(t)t.focus();return;}
+  const {start,end}=blockRowRange(b);
+  S.blockEditing={sel:S.sel,start,end,original:S.rows.slice(start,end).join('\n')};
+  renderBlockEditor();
+  const ta=$('#bBodyEdit');if(ta){ta.focus();ta.setSelectionRange(0,0);}
+}
+function renderBlockEditor(){
+  const ed=S.blockEditing;if(!ed)return;
+  const box=$('#btext'),prev=$('#bBodyEdit');
+  const value=prev?prev.value:ed.original; /* 再描画で未確定の入力を消さない */
+  box.innerHTML=`<textarea id="bBodyEdit" rows="12" spellcheck="false" aria-label="区間本文"></textarea>
+    <div class="row" style="margin-top:6px"><button class="pri sm" id="bBodyApply" type="button">反映（Ctrl+Enter）</button><button class="sm" id="bBodyCancel" type="button">キャンセル（Esc）</button><span class="kbd">Enterで改行して編集を続けられます。反映すると元原稿にも反映されます。</span></div>`;
+  const ta=$('#bBodyEdit');ta.value=value;
   $('#bBodyApply').onclick=applyBlockEdit;
-  $('#bBodyCancel').onclick=renderBlockText;
+  $('#bBodyCancel').onclick=cancelBlockEdit;
+  bindEditorKeys(ta,applyBlockEdit,cancelBlockEdit);
+}
+function cancelBlockEdit(){
+  if(!S.blockEditing)return;
+  S.blockEditing=null; /* 元原稿には一切触れていないので、プレビューに戻すだけ */
+  renderBlockText();
+}
+/* 区間内の旧段落→新段落の対応付け。共通の前後を除き、残りは同文の行同士を
+   順序を保って対応付け（LCS）、同数なら残りは位置同士（書き換えた行）で対応付ける。
+   対応が付かない段落の印は落とす（別の段落へ誤って付けないため）。 */
+function alignBlockLines(oldTexts,newTexts){
+  const map=new Map();let a0=0,b0=0,a1=oldTexts.length,b1=newTexts.length;
+  while(a0<a1&&b0<b1&&oldTexts[a0]===newTexts[b0]){map.set(a0,b0);a0++;b0++;}
+  while(a1>a0&&b1>b0&&oldTexts[a1-1]===newTexts[b1-1]){a1--;b1--;map.set(a1,b1);}
+  const A=oldTexts.slice(a0,a1),B=newTexts.slice(b0,b1);
+  if(A.length&&B.length&&A.length*B.length<=4000000){
+    const dp=Array.from({length:A.length+1},()=>new Int32Array(B.length+1));
+    for(let i=A.length-1;i>=0;i--)for(let j=B.length-1;j>=0;j--)
+      dp[i][j]=A[i]===B[j]?dp[i+1][j+1]+1:Math.max(dp[i+1][j],dp[i][j+1]);
+    let i=0,j=0;
+    while(i<A.length&&j<B.length){
+      if(A[i]===B[j]){map.set(a0+i,b0+j);i++;j++;}
+      else if(dp[i+1][j]>=dp[i][j+1])i++;else j++;
+    }
+  }
+  if(A.length===B.length)for(let k=0;k<A.length;k++)if(!map.has(a0+k))map.set(a0+k,b0+k);
+  return map;
 }
 function applyBlockEdit(){
-  const b=S.blocks[S.sel],ta=$('#bBodyEdit');if(!b||!ta)return;
-  const start=S.lines[b.start]?.ri??0,end=S.lines[b.end]?.ri??S.rows.length;
+  const ed=S.blockEditing,b=S.blocks[S.sel],ta=$('#bBodyEdit');
+  if(!ed||!b||!ta||ed.sel!==S.sel)return;
+  const {start,end}=ed;
+  if(S.rows.slice(start,end).join('\n')!==ed.original){
+    S.blockEditing=null;renderBlockText();
+    toast('編集中に元原稿が変わっていたため、反映しませんでした');return;
+  }
   const replacement=ta.value.replace(/\r\n?/g,'\n').split('\n');
+  S.blockEditing=null;
+  if(replacement.join('\n')===ed.original){renderBlockText();return;}
   const oldCount=S.lines.length,oldStart=b.start,oldEnd=b.end;
-  if(S.rows.slice(start,end).join('\n')===replacement.join('\n')){renderBlockText();return;}
-  pushUndo();S.rows.splice(start,end-start,...replacement);
+  const oldTexts=S.lines.slice(oldStart,oldEnd).map(l=>l.t);
+  const newTexts=replacement.filter(x=>x.trim()&&!SEP_RE.test(x.trim()));
+  const align=alignBlockLines(oldTexts,newTexts);
+  pushUndo();
+  /* プレビューだけではなく元原稿データ（S.rows）そのものを書き換える。
+     以後の入力画面・「原稿を保存」はこの内容を使う。 */
+  S.rows.splice(start,end-start,...replacement);
   const parsedCount=parseRows(S.rows).length,delta=parsedCount-oldCount;
-  const newCount=replacement.filter(x=>x.trim()&&!SEP_RE.test(x.trim())).length;
-  const mapIndex=j=>{if(j<oldStart)return j;if(j>=oldEnd)return j+delta;const rel=j-oldStart;return rel<newCount?oldStart+rel:null;};
-  const marks={};Object.keys(S.marks).forEach(k=>{const n=mapIndex(+k);if(n!=null)marks[n]=S.marks[k];});S.marks=marks;
-  const vals={};Object.keys(S.vals).forEach(k=>{const n=mapIndex(+k);if(n!=null)vals[n]=S.vals[k];});S.vals=vals;
-  const bounds=new Set([0]);S.bounds.forEach(j=>{if(j===0)return;const n=mapIndex(j);if(n!=null&&n<parsedCount)bounds.add(n);});S.bounds=bounds;
-  if(S.readTo!=null){const n=mapIndex(S.readTo);S.readTo=n==null?Math.max(0,oldStart-1):n;}
+  const mapLine=j=>{
+    if(j<oldStart)return j;
+    if(j>=oldEnd)return j+delta;
+    const n=align.get(j-oldStart);return n==null?null:oldStart+n;
+  };
+  /* 区間の開始位置とメモは、区間先頭の行が書き換わっても区間そのものに残す */
+  const mapAnchor=j=>{
+    if(j<oldStart)return j;
+    if(j>=oldEnd)return j+delta;
+    if(j===oldStart)return Math.min(oldStart,Math.max(0,parsedCount-1));
+    return mapLine(j);
+  };
+  const marks={};Object.keys(S.marks).forEach(k=>{const n=mapLine(+k);if(n!=null&&n<parsedCount)marks[n]=S.marks[k];});S.marks=marks;
+  const vals={};Object.keys(S.vals).forEach(k=>{const n=mapAnchor(+k);if(n!=null&&n<parsedCount)vals[n]=S.vals[k];});S.vals=vals;
+  const bounds=new Set([0]);S.bounds.forEach(j=>{if(j===0)return;const n=mapAnchor(j);if(n!=null&&n<parsedCount)bounds.add(n);});S.bounds=bounds;
+  if(S.readTo!=null){
+    const n=mapLine(S.readTo);
+    S.readTo=n!=null?n:(newTexts.length?oldStart+Math.min(S.readTo-oldStart,newTexts.length-1):Math.max(0,oldStart-1));
+    if(!parsedCount)S.readTo=null;
+  }
   rebuildFromRows(Math.min(oldStart,Math.max(0,parsedCount-1)));
   setTab('blk');toast('区間本文を元原稿に反映しました');
 }
 function initEditor(){
   $('#bPrev').onclick=()=>go(-1);$('#bNext').onclick=()=>go(1);
-  $('#bSel').onchange=e=>{S.sel=+e.target.value;const b=S.blocks[S.sel];if(b)selectLine(b.start);};
+  $('#btext').addEventListener('dblclick',e=>{if(!e.target.closest('textarea,button'))openBlockEditor();});
+  $('#bSel').onchange=e=>{const i=+e.target.value,b=S.blocks[i];if(b&&!selectLine(b.start))e.target.value=S.sel;};
   $('#bMemo').addEventListener('input',e=>{const b=S.blocks[S.sel];if(!b)return;S.vals[b.start]={memo:e.target.value};saveSoon();});
   $('#bToIn').onclick=()=>{const b=S.blocks[S.sel];if(!b)return;setTab('in');selectLine(b.start,{scroll:true});};
 }
@@ -1533,13 +1657,14 @@ function renderSplitCur(){
 function initSplit(){
   $('#splist').addEventListener('click',e=>{
     const d=e.target.closest('.sp-div'),l=e.target.closest('.sp-ln');
+    if(d&&guardUncommitted())return;
     if(d){
       const i=+d.dataset.i;if(i===0)return;
       const nb=new Set(S.bounds);nb.has(i)?nb.delete(i):nb.add(i);
       S.mode='manual';applyBounds(nb);refreshAll();saveSoon();
     }else if(l){setTab('in');selectLine(+l.dataset.i,{scroll:true});}
   });
-  const reflow=()=>{S.target=clamp(+$('#spTarget').value||12,3,60);applyBounds(autoBounds(S.mode,S.target));refreshAll();saveSoon();};
+  const reflow=()=>{if(guardUncommitted()){renderSplit();return;}S.target=clamp(+$('#spTarget').value||12,3,60);applyBounds(autoBounds(S.mode,S.target));refreshAll();saveSoon();};
   $('#spMode').onchange=()=>{
     const m=$('#spMode').value;
     if(m==='manual'){$('#spMode').value=S.mode;return;}
@@ -1975,6 +2100,7 @@ async function flushSidecar(){
   try{return await saveSidecarNow();}catch(e){return false;}
 }
 async function confirmSwitch(){
+  if(guardUncommitted())return false;
   if(S.dirty&&S.sidecarDirty){toast('原稿と色・記録の両方に未保存の変更があります。先に原稿を保存してください');return false;}
   if(S.dirty&&!confirm('原稿に未保存の修正があります。別の原稿を開きますか？'))return false;
   if(!(await flushSidecar())){toast('色・記録を保存できなかったため、原稿を切り替えませんでした');return false;}
@@ -2104,6 +2230,7 @@ function saveSession(){
   dl(baseName()+'_arc.json',new Blob([JSON.stringify(Object.assign(stateObj(),{pal:S.pal,cal:S.cal}),null,1)],{type:'application/json'}));
 }
 function loadSession(txt){
+  if(guardUncommitted())return;
   if(!S.lines.length){toast('先に原稿を開いてください');return;}
   try{const o=JSON.parse(txt);
     if(o.kind==='novel-proofreader-marks'){applySidecar(o);saveSoon();toast('色・記録ファイルを読み込みました');return;}
@@ -2194,8 +2321,33 @@ function init(){
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{drawChart();renderRank();});
   syncOpts();refreshAll();
 }
+/* ====== Firefoxの戻る操作 ======
+   Firefoxだけ、履歴に確認用の項目を1件置く。戻る操作でその項目が外れたら終了確認を出し、
+   キャンセルなら項目を置き直して留まる（履歴は増え続けない）。OKならもう1回戻って終了する。
+   他のブラウザでは何もしない（通常の戻る動作のまま）。 */
+function initFirefoxBackGuard(){
+  if(!/(?:Firefox|FxiOS)\//.test(navigator.userAgent))return;
+  const pushGuard=()=>{try{history.pushState({__exitGuard:1},'',location.href);}catch(e){}};
+  if(!(history.state&&history.state.__exitGuard))pushGuard();
+  addEventListener('popstate',e=>{
+    if(window.__exitConfirmed)return;
+    if(e.state&&e.state.__exitGuard)return; /* 進む操作で確認用項目に戻った場合 */
+    if(confirm('このページを終了しますか？')){
+      window.__exitConfirmed=true; /* 未保存確認（beforeunload）を二重に出さない */
+      history.back();
+      /* 戻り先が無い等でこのページに残った場合だけ、タブを閉じる／確認用項目を戻す */
+      setTimeout(()=>{try{window.close();}catch(err){}},300);
+      setTimeout(()=>{
+        if(window.__exitConfirmed){window.__exitConfirmed=false;pushGuard();}
+      },2000);
+    }else{
+      pushGuard();
+    }
+  });
+}
 init();
-handleAuthReturn().then(restoreLastDropbox);
+/* Dropbox認証の戻り処理（history.replaceState）で確認用項目を消さないよう、その後に置く */
+handleAuthReturn().catch(()=>{}).then(()=>{initFirefoxBackGuard();restoreLastDropbox();});
 </script>
 </body>
 </html>

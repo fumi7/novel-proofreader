@@ -77,6 +77,7 @@ main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(380px,1fr);gap:1
 .tabpane{display:none}.tabpane.on{display:block}
 #btext{max-height:300px;overflow:auto;border:1px solid var(--border);border-radius:8px;padding:10px 12px;background:var(--soft);line-height:1.95;font-family:"Yu Mincho","Hiragino Mincho ProN",serif;font-size:14.5px}
 #btext p{margin:0 0 .3em}
+#bBodyEdit{min-height:260px;line-height:1.85;white-space:pre;overflow:auto;font-family:'Yu Mincho','Hiragino Mincho ProN',serif;font-size:1em;}
 .hp{background:var(--pos);border-radius:3px}.hn{background:var(--neg);border-radius:3px}
 textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--border);border-radius:8px;padding:8px;resize:vertical}
 .iss{font-size:12.5px;padding:4px 0;border-bottom:1px dashed var(--border);cursor:pointer}
@@ -131,7 +132,8 @@ pre.out{white-space:pre-wrap;margin:6px 0 0;font:inherit;background:var(--soft);
 .sw{display:none;width:24px;height:16px;border-radius:8px;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;font-family:sans-serif}
 .sw[data-k=weak]{height:10px}.sw[data-k=strong]{height:22px}
 body.dev .sw{width:42px;height:22px;border-radius:11px}
-.pt{flex:1;min-width:0}
+.pt{flex:1;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.blank-row{height:calc(var(--fs, 17px) * var(--lh, 2));}
 .ed{width:100%;font:inherit;font-size:var(--rfs);line-height:1.8;color:var(--ink);background:var(--card);border:2px solid var(--acc);border-radius:8px;padding:8px;resize:vertical}
 .edbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0 2px;font-family:sans-serif}
 /* パレット編集 */
@@ -146,6 +148,9 @@ table.ct td,table.ct th{border-bottom:1px solid var(--border);padding:3px 6px;te
 .pb.pc{padding:2px;gap:0;border:none;background:none}.pb.pc .dot{width:34px;height:34px;border:none;border-radius:58% 42% 55% 45%/50% 58% 42% 50%}.pb.pc.sel{outline:2.5px solid var(--acc);outline-offset:2px;background:none}
 .dbtn.on{background:var(--acc);color:#fff;border-color:var(--acc)}
 .dotx{display:inline-block;width:14px;height:14px;border-radius:4px;border:1px solid #0003;vertical-align:middle}
+body.doc-mode main{grid-template-columns:minmax(0,1fr)}
+body.doc-mode #left{display:none}
+body.doc-mode #right{width:min(100%,1050px);margin:0 auto}
 body.reader-focus main{grid-template-columns:minmax(0,1fr)}
 body.reader-focus #left{display:none}
 body.reader-focus #right{width:min(100%,1100px);margin:0 auto}
@@ -197,16 +202,8 @@ body.dock-hidden #colorDock{display:none}
 <header>
   <h1>感情アーク・スタジオ</h1>
   <span id="dirty" style="display:none;color:var(--warn);font-size:12.5px;font-weight:700">● 未保存の修正あり</span><span id="fname">原稿未読み込み（Dropbox／端末から開く）</span>
-  <label style="font-size:12.5px;cursor:pointer;display:flex;gap:4px;align-items:center"><input type="checkbox" id="oDev">開発用表示</label>
-  <button class="pri" id="btnDropboxOpen">Dropboxから開く</button>
-  <button id="btnOpen">端末から開く</button>
   <span id="dbStatus">Dropbox未接続</span>
-  <button id="btnSaveTxt">原稿を保存</button>
-  <button id="btnUndo" disabled>元に戻す</button>
-  <button class="sm" id="btnCopyTxt">全文コピー</button>
-  <button id="btnSaveS">記録を保存(JSON)</button>
-  <button id="btnLoadS">記録を読込</button>
-  <button id="btnDropboxSettings">Dropbox設定</button>
+  <label style="font-size:12.5px;cursor:pointer;display:flex;gap:4px;align-items:center"><input type="checkbox" id="oDev">開発用表示</label>
   <input type="file" id="fileTxt" accept=".txt,.text,text/plain" hidden>
   <input type="file" id="fileSes" accept=".json,application/json" hidden>
 </header>
@@ -260,13 +257,36 @@ body.dock-hidden #colorDock{display:none}
 <section class="pane" id="right">
   <div class="card">
     <div class="tabs">
-      <button data-tab="in" class="on">入力</button>
+      <button data-tab="doc" class="on">原稿</button>
+      <button data-tab="in">入力</button>
       <button data-tab="blk">区間</button>
       <button data-tab="split">分割</button>
       <button data-tab="syn">構文</button>
       <button data-tab="cal">校正</button>
       <button data-tab="sum">まとめ</button>
       <button data-tab="dev" class="devonly">開発</button>
+    </div>
+
+    <!-- 原稿 -->
+    <div class="tabpane on" id="tab-doc">
+      <h2>原稿の読み込み・保存</h2>
+      <p class="muted">原稿ファイルを読み込むと、入力・区間・分割などの画面で分析できます。本文の修正は原稿データに反映されます。</p>
+      <div class="row" style="margin:10px 0">
+        <button class="pri" id="btnDropboxOpen" type="button">Dropboxから開く</button>
+        <button id="btnOpen" type="button">端末から開く</button>
+        <button id="btnDropboxSettings" type="button">Dropbox設定</button>
+      </div>
+      <div class="card" style="padding:12px;margin:10px 0">
+        <b>原稿の保存</b>
+        <p class="muted" style="margin:4px 0 8px">原稿本文の変更を、読み込んだファイルへ保存します。Dropboxの場合は同じファイルを更新します。</p>
+        <div class="row"><button class="pri" id="btnSaveTxt" type="button">原稿を保存</button><button id="btnUndo" type="button" disabled>元に戻す</button><button class="sm" id="btnCopyTxt" type="button">全文コピー</button></div>
+      </div>
+      <div class="card" style="padding:12px;margin:10px 0">
+        <b>色・区間などの記録</b>
+        <p class="muted" style="margin:4px 0 8px">色の印、区間、メモなどは原稿本文とは別のJSONファイルとして保存できます。</p>
+        <div class="row"><button id="btnSaveS" type="button">記録を保存(JSON)</button><button id="btnLoadS" type="button">記録を読込</button></div>
+      </div>
+      <p class="muted" style="font-size:12px">読み込んだ原稿：<span id="docFileName">未読み込み</span></p>
     </div>
 
     <!-- 入力 -->
@@ -312,7 +332,7 @@ body.dock-hidden #colorDock{display:none}
       <div class="muted" id="bMeta" style="font-size:12.5px;margin-bottom:6px"></div>
       <div class="muted" id="bMarks" style="font-size:12.5px;margin-bottom:10px"></div>
       <div class="row" style="margin-bottom:6px"><b style="font-size:13px">本文</b>
-        <label><input type="checkbox" id="oHits">辞書の根拠語を色づけ（<span class="hp">明</span> <span class="hn">暗</span>）</label>
+        
         <button class="sm" id="bToIn">この区間の先頭から入力</button></div>
       <div id="btext"></div>
       <b style="font-size:13px;display:block;margin:12px 0 4px">推敲メモ</b>
@@ -637,7 +657,7 @@ const splitRows=raw=>raw.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').split('\n'
 function parseRows(rows){
   const lines=[];let blank=false,sep=false;
   rows.forEach((r0,ri)=>{
-    const r=r0.replace(/\s+$/,'');
+    const r=r0;
     if(!r.trim()){blank=true;return;}
     if(SEP_RE.test(r.trim())){sep=true;blank=true;return;}
     const head=HEAD_RE.test(r.trim());
@@ -1069,7 +1089,7 @@ function pearson(a,b){
   return sa<1e-12||sb<1e-12?NaN:sx/Math.sqrt(sa*sb);
 }
 function lineHtml(l){
-  const t=l.t.trim();if(!S.syn.hlOn||!S.syn.hl.size)return esc(t);
+  const t=l.t;if(!S.syn.hlOn||!S.syn.hl.size)return esc(t);
   const lead=l.t.length-l.t.trimStart().length;
   const hits=synMatch(l.t).filter(h=>S.syn.hl.has(h.f)).map(h=>({f:h.f,s:Math.max(0,h.s-lead),e:Math.min(t.length,h.e-lead)})).filter(h=>h.e>h.s).sort((a,b)=>a.s-b.s||b.e-a.e);
   let o='',pos=0;
@@ -1276,11 +1296,16 @@ function renderPalBar(){
 function renderInput(){
   const box=$('#inlist');ROWS=[];S.editing=null;
   if(!S.lines.length){box.innerHTML='<div class="muted" style="padding:14px;line-height:1.9">使い方：<br>1. 上の「Dropboxから開く」または「端末から開く」で原稿を読み込む（ドラッグ＆ドロップも可）<br>2. 感情が動いた段落をタップして選ぶ<br>3. 上の色をタップして印をつける（続けて別の色で2色ミックス）<br>印をつけた段落から次の印まで、同じ感情が続く扱いになります。</div>';return;}
-  let h='',k=-1;
+  let h='',k=-1,prevRi=-1;
   S.lines.forEach((l,i)=>{
+    const blanks=Math.max(0,l.ri-prevRi-1);
+    if(blanks)h+=`<div class="blank-row" style="height:calc(var(--fs, 17px) * var(--lh, 2) * ${blanks})"></div>`;
     if(S.bounds.has(i)){k++;h+=`<div class="bh" data-i="${i}">区間${k+1}　${esc(S.blocks[k]?S.blocks[k].title:'')}</div>`;}
     h+=`<div class="pr${l.head?' hd':''}" data-i="${i}"><div class="gut"><span class="sw"></span></div><div class="pt">${lineHtml(l)}</div></div>`;
+    prevRi=l.ri;
   });
+  const trailing=Math.max(0,S.rows.length-1-prevRi);
+  if(trailing)h+=`<div class="blank-row" style="height:calc(var(--fs, 17px) * var(--lh, 2) * ${trailing})"></div>`;
   box.innerHTML=h;
   box.querySelectorAll('.pr').forEach(r=>ROWS[+r.dataset.i]=r);
   paintAll();
@@ -1450,18 +1475,35 @@ function renderBlockMarks(){
 function renderBlockText(){
   const b=S.blocks[S.sel];if(!b)return;
   const box=$('#btext');
-  if(!S.hits){box.innerHTML=b.text.split('\n').map(p=>`<p>${esc(p)}</p>`).join('');return;}
-  box.innerHTML=b.text.split('\n').map(p=>{
-    const h=scan(p);let o='',pos=0;
-    h.forEach(([a,z,w])=>{o+=esc(p.slice(pos,a))+`<span class="${w>0?'hp':'hn'}" title="${esc(p.slice(a,z))} ${w}">${esc(p.slice(a,z))}</span>`;pos=z;});
-    return `<p>${o+esc(p.slice(pos))}</p>`;
-  }).join('');
+  const start=S.lines[b.start]?.ri??0;
+  const end=S.lines[b.end]?.ri??S.rows.length;
+  const text=S.rows.slice(start,end).join('\n');
+  box.innerHTML=`<textarea id="bBodyEdit" rows="12" spellcheck="false" aria-label="区間本文">${esc(text)}</textarea>
+    <div class="row" style="margin-top:6px"><button class="pri sm" id="bBodyApply" type="button">本文を反映</button><button class="sm" id="bBodyCancel" type="button">編集を取り消す</button><span class="kbd">空行・行頭スペースを保持します。反映すると元原稿にも反映されます。</span></div>`;
+  $('#bBodyApply').onclick=applyBlockEdit;
+  $('#bBodyCancel').onclick=renderBlockText;
+}
+function applyBlockEdit(){
+  const b=S.blocks[S.sel],ta=$('#bBodyEdit');if(!b||!ta)return;
+  const start=S.lines[b.start]?.ri??0,end=S.lines[b.end]?.ri??S.rows.length;
+  const replacement=ta.value.replace(/\r\n?/g,'\n').split('\n');
+  const oldCount=S.lines.length,oldStart=b.start,oldEnd=b.end;
+  if(S.rows.slice(start,end).join('\n')===replacement.join('\n')){renderBlockText();return;}
+  pushUndo();S.rows.splice(start,end-start,...replacement);
+  const parsedCount=parseRows(S.rows).length,delta=parsedCount-oldCount;
+  const newCount=replacement.filter(x=>x.trim()&&!SEP_RE.test(x.trim())).length;
+  const mapIndex=j=>{if(j<oldStart)return j;if(j>=oldEnd)return j+delta;const rel=j-oldStart;return rel<newCount?oldStart+rel:null;};
+  const marks={};Object.keys(S.marks).forEach(k=>{const n=mapIndex(+k);if(n!=null)marks[n]=S.marks[k];});S.marks=marks;
+  const vals={};Object.keys(S.vals).forEach(k=>{const n=mapIndex(+k);if(n!=null)vals[n]=S.vals[k];});S.vals=vals;
+  const bounds=new Set([0]);S.bounds.forEach(j=>{if(j===0)return;const n=mapIndex(j);if(n!=null&&n<parsedCount)bounds.add(n);});S.bounds=bounds;
+  if(S.readTo!=null){const n=mapIndex(S.readTo);S.readTo=n==null?Math.max(0,oldStart-1):n;}
+  rebuildFromRows(Math.min(oldStart,Math.max(0,parsedCount-1)));
+  setTab('blk');toast('区間本文を元原稿に反映しました');
 }
 function initEditor(){
   $('#bPrev').onclick=()=>go(-1);$('#bNext').onclick=()=>go(1);
   $('#bSel').onchange=e=>{S.sel=+e.target.value;const b=S.blocks[S.sel];if(b)selectLine(b.start);};
   $('#bMemo').addEventListener('input',e=>{const b=S.blocks[S.sel];if(!b)return;S.vals[b.start]={memo:e.target.value};saveSoon();});
-  $('#oHits').onchange=e=>{S.hits=e.target.checked;renderBlockText();};
   $('#bToIn').onclick=()=>{const b=S.blocks[S.sel];if(!b)return;setTab('in');selectLine(b.start,{scroll:true});};
 }
 function go(d){if(!S.blocks.length)return;const i=clamp(S.sel+d,0,S.blocks.length-1);selectLine(S.blocks[i].start);}
@@ -1685,7 +1727,7 @@ function initSummary(){
   $('#dictReset').onclick=()=>{$('#dictTxt').value=DEFAULT_DICT;$('#dictApply').click();};
 }
 function setTab(t){
-  S.tab=t;$$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  S.tab=t;document.body.classList.toggle('doc-mode',t==='doc');$$('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
   $$('.tabpane').forEach(p=>p.classList.toggle('on',p.id==='tab-'+t));
   if(t==='sum')renderSummary();
   if(t==='syn')renderSyn();
@@ -2048,11 +2090,13 @@ function loadText(name,raw,meta){
   raw=S.rows.join(S.eol);
   S.raw=raw;S.lines=parseRows(S.rows);buildCum();computeSyn();updateDirty();
   $('#fname').textContent=`${name}　（${raw.length.toLocaleString()}字）${S.dbPath?'　'+S.dbPath:''}`;
+  $('#docFileName').textContent=$('#fname').textContent;
   let saved=null;try{saved=JSON.parse(localStorage.getItem(docKey())||localStorage.getItem(legacyDocKey())||'null');}catch(e){}
   if(saved&&saved.nLines===S.lines.length){restore(saved);saveSoon();toast('前回の記録を復元しました');}
   else{S.vals={};S.marks={};S.readTo=null;S.offset=0;S.top=null;S.mode='auto';S.bounds=autoBounds('auto',S.target);computeBlocks();S.cur=null;S.sel=0;}
   refreshAll();
   if(S.lines.length&&S.top!=null&&ROWS[S.top])$('#inlist').scrollTop=ROWS[S.top].offsetTop;
+  setTab('in');
   if(S.lines.length&&S.blocks.length<2)toast('見出しが無いので均等分割を試してください（分割タブ）');
 }
 function saveSession(){
@@ -2088,6 +2132,7 @@ function init(){
   loadGlobals();
   $('#oRef').innerHTML='<option value="auto">自動（最も近い）</option><option value="none">なし</option>'+PLOTS.map(p=>`<option value="${p.id}">${esc(p.name)} ${esc(p.kind)}</option>`).join('');
   applyView();document.body.classList.toggle('dev',S.dev);$('#oDev').checked=S.dev;
+  setTab('doc');
   initChart();initInput();initEditor();initEdit();initSplit();initSummary();initPalette();initSyn();initDropbox();
   $('#oDev').onchange=e=>{
     S.dev=e.target.checked;try{localStorage.setItem('nas:dev',S.dev?'1':'');}catch(er){}
